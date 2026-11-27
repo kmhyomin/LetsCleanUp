@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import styled from 'styled-components';
 import { CATEGORY_COLOR, CATEGORY_LABEL } from '../data/category';
-import { ALL_CHALLENGES, CHALLENGE_DIFFICULTY, CHALLENGES_BY_LEVEL, FUN_FACTS } from '../data/challenges';
+import { ALL_CHALLENGES, CHALLENGES_BY_LEVEL, FUN_FACTS } from '../data/challenges';
 import type { Level } from '../types';
 import { Badge, Button, Card, KeyHint, Section, SectionDesc, SectionTitle } from './common';
 import { SpotlightContainer, SpottableButton } from './spotlight';
@@ -77,16 +77,9 @@ const ItemTop = styled.div`
   align-items: center;
 `;
 
-const Point = styled.span`
+const Point = styled.span<{ $done: boolean }>`
   font-weight: 800;
-  color: ${({ theme }) => theme.color.warning};
-`;
-
-const Status = styled.span<{ $done: boolean }>`
-  margin-top: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  color: ${({ theme, $done }) => ($done ? theme.color.primaryDark : theme.color.accent)};
+  color: ${({ theme, $done }) => ($done ? theme.color.primaryDark : theme.color.warning)};
 `;
 
 interface Props {
@@ -102,7 +95,6 @@ export function ChallengeBoard({ level, certified, onCertify }: Props) {
   const [factIndex, setFactIndex] = useState(() => Math.floor(Math.random() * FUN_FACTS.length));
 
   const challenges = CHALLENGES_BY_LEVEL[level];
-  const difficulty = CHALLENGE_DIFFICULTY[level];
   const todayPoint = ALL_CHALLENGES.filter((c) => certified.includes(c.id)).reduce(
     (sum, c) => sum + c.point,
     0,
@@ -111,15 +103,9 @@ export function ChallengeBoard({ level, certified, onCertify }: Props) {
   return (
     <Section>
       <div>
-        <SectionTitle>
-          오늘의 매너 챌린지{' '}
-          <Badge $color="#f59e0b" aria-label={`난이도 5단계 중 ${difficulty}단계`}>
-            난이도 {'★'.repeat(difficulty)}
-            {'☆'.repeat(5 - difficulty)}
-          </Badge>
-        </SectionTitle>
+        <SectionTitle>오늘의 매너 챌린지</SectionTitle>
         <SectionDesc>
-          매너 스코어가 오를수록 챌린지가 어려워져요. 오늘 {certified.length}개 인증 · +{todayPoint}P
+          일상 속 매너를 실천하고 인증해 보세요. 오늘 {certified.length}개 인증 · +{todayPoint}P
         </SectionDesc>
       </div>
 
@@ -151,11 +137,12 @@ export function ChallengeBoard({ level, certified, onCertify }: Props) {
                 <Badge $color={CATEGORY_COLOR[challenge.category]}>
                   {CATEGORY_LABEL[challenge.category]}
                 </Badge>
-                <Point>+{challenge.point}P</Point>
+                <Point $done={done}>
+                  {done && '✓ '}+{challenge.point}P
+                </Point>
               </ItemTop>
               <strong>{challenge.title}</strong>
               <small>{challenge.description}</small>
-              <Status $done={done}>{done ? '✓ 인증 완료' : '인증하기'}</Status>
             </Item>
           );
         })}

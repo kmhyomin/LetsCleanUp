@@ -1,14 +1,5 @@
 import type { Challenge, FunFact, Level } from '../types';
 
-/** 매너 스코어 구간별 챌린지 난이도 (★ 개수, 1 ~ 5) */
-export const CHALLENGE_DIFFICULTY: Record<Level, number> = {
-  starter: 1,
-  poor: 2,
-  fair: 3,
-  good: 4,
-  excellent: 5,
-};
-
 /**
  * 매너 스코어 구간별 챌린지 목 데이터
  * 스코어가 오를수록 어려운 챌린지가 나오고, 어려울수록 포인트도 커요.
