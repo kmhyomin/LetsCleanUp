@@ -180,9 +180,7 @@ export function Roadmap({ score, startDate, completed, onToggle, onRetry }: Prop
           <SectionTitle>
             나의 매너 로드맵 <Badge>{LEVEL_LABEL[level]} · {score}점</Badge>
           </SectionTitle>
-          <SectionDesc>
-            하루에 한 걸음씩, 오늘의 미션을 실천하고 체크해 보세요. ({days.length}일 중 {todayNumber}일 차)
-          </SectionDesc>
+          <SectionDesc>하루에 한 걸음씩, 오늘의 미션을 실천하고 체크해 보세요.</SectionDesc>
         </div>
         <Button as={SpottableButton} type="button" $variant="ghost" onClick={onRetry}>
           수준 다시 진단하기
