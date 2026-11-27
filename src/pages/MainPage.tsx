@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import { logout } from '../api/auth';
 import { ChallengeBoard } from '../components/ChallengeBoard';
 import { CleanMap } from '../components/CleanMap';
+import { DailyCalendar } from '../components/DailyCalendar';
 import { Header } from '../components/Header';
 import type { TabKey } from '../components/Header';
 import { MannerScore } from '../components/MannerScore';
@@ -33,6 +34,13 @@ const Container = styled.div`
 
 const Main = styled.main`
   flex: 1;
+`;
+
+/** 한 탭 안에 여러 구역을 쌓을 때 간격 */
+const TabStack = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
 `;
 
 const Footer = styled.footer`
@@ -127,13 +135,16 @@ export function MainPage() {
       <Main>
         {/* score 는 RequireLevel 에서 확인했지만, 타입상 null 일 수 있어 한 번 더 확인 */}
         {tab === 'roadmap' && score !== null && (
-          <Roadmap
-            score={score}
-            startDate={roadmapStart ?? today}
-            completed={completed}
-            onToggle={toggleTask}
-            onRetry={() => navigate('/onboarding')}
-          />
+          <TabStack>
+            <Roadmap
+              score={score}
+              startDate={roadmapStart ?? today}
+              completed={completed}
+              onToggle={toggleTask}
+              onRetry={() => navigate('/onboarding')}
+            />
+            <DailyCalendar uid={uid} />
+          </TabStack>
         )}
         {tab === 'challenge' && (
           <ChallengeBoard level={challengeLevel} certified={todayCertified} onCertify={toggleCertify} />
