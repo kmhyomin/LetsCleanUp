@@ -4,7 +4,8 @@ import { Onboarding } from '../components/Onboarding';
 import { Button } from '../components/common';
 import { SpottableButton } from '../components/spotlight';
 import { useAuth } from '../hooks/useAuth';
-import { useDiagnosisScore } from '../hooks/useDiagnosisScore';
+import { toDateKey } from '../data/roadmap';
+import { useDiagnosisScore, useRoadmapStart } from '../hooks/useDiagnosisScore';
 
 const Container = styled.main`
   width: 100%;
@@ -38,10 +39,13 @@ export function OnboardingPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [score, setScore] = useDiagnosisScore(user?.uid ?? 'guest');
+  const [, setRoadmapStart] = useRoadmapStart(user?.uid ?? 'guest');
   const isFirstTime = score === null;
 
   const handleComplete = (result: number) => {
     setScore(result);
+    // 진단한 날이 로드맵 1일 차 (다시 진단하면 새 로드맵을 1일 차부터)
+    setRoadmapStart(toDateKey());
     navigate('/', { replace: true });
   };
 

@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { Spotlight } from '@enact/spotlight';
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 import { CATEGORY_COLOR, CATEGORY_LABEL } from '../data/category';
-import { getLevel, LEVEL_LABEL, ROADMAPS } from '../data/roadmap';
+import { getLevel, getRoadmapDay, LEVEL_LABEL, ROADMAPS } from '../data/roadmap';
+import type { RoadmapDay } from '../types';
 import { Badge, Button, Card, KeyHint, Section, SectionDesc, SectionTitle } from './common';
 import { SpotlightList, SpottableButton } from './spotlight';
 
@@ -24,44 +25,13 @@ const Head = styled.div`
   }
 `;
 
-const Track = styled(SpotlightList)`
-  position: relative;
-  margin: 0;
-  padding: 0 0 0 56px;
-  list-style: none;
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: 20px;
-    bottom: 20px;
-    left: 19px;
-    width: 3px;
-    background: ${({ theme }) => theme.color.primarySoft};
-  }
+const Days = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 `;
 
-const Node = styled.li`
-  position: relative;
-  margin-bottom: 20px;
-`;
-
-const Dot = styled.span<{ $done: boolean; $color: string }>`
-  position: absolute;
-  top: 18px;
-  left: -56px;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  font-weight: 800;
-  color: ${({ $done, $color }) => ($done ? '#fff' : $color)};
-  background: ${({ $done, theme }) => ($done ? theme.color.primary : theme.color.surface)};
-  border: 3px solid ${({ $done, theme, $color }) => ($done ? theme.color.primary : $color)};
-`;
-
-const StageCard = styled(Card)<{ $highlight: boolean }>`
+const DayCard = styled(Card)<{ $highlight: boolean }>`
   border-color: ${({ $highlight, theme }) => ($highlight ? theme.color.primary : theme.color.border)};
   border-width: ${({ $highlight }) => ($highlight ? '2px' : '1px')};
 
@@ -76,7 +46,17 @@ const StageCard = styled(Card)<{ $highlight: boolean }>`
   }
 `;
 
-const StageMeta = styled.div`
+/** 내일 미션 미리보기: 아래로 갈수록 투명해지며 사라지는 카드 (클릭 · 포커스 불가) */
+const TomorrowCard = styled(DayCard)`
+  max-height: 210px;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
+`;
+
+const DayMeta = styled.div`
   display: flex;
   align-items: center;
   gap: 8px;
@@ -84,13 +64,13 @@ const StageMeta = styled.div`
   color: ${({ theme }) => theme.color.textSub};
 `;
 
-const Recommend = styled.span`
+const Tag = styled.span`
   margin-left: auto;
   font-weight: 700;
   color: ${({ theme }) => theme.color.primary};
 `;
 
-const Tasks = styled.ul`
+const taskList = css`
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -99,7 +79,15 @@ const Tasks = styled.ul`
   list-style: none;
 `;
 
-const Task = styled(SpottableButton)<{ $checked: boolean }>`
+const Tasks = styled(SpotlightList)`
+  ${taskList}
+`;
+
+const PreviewTasks = styled.ul`
+  ${taskList}
+`;
+
+const taskItem = css<{ $checked: boolean }>`
   display: flex;
   align-items: center;
   gap: 12px;
@@ -109,11 +97,6 @@ const Task = styled(SpottableButton)<{ $checked: boolean }>`
   border-radius: ${({ theme }) => theme.radius.sm};
   border: 2px solid transparent;
   background: ${({ theme, $checked }) => ($checked ? theme.color.primarySoft : theme.color.bg)};
-
-  &:hover,
-  &:focus {
-    border-color: ${({ theme }) => theme.color.primary};
-  }
 
   span {
     display: flex;
@@ -131,6 +114,19 @@ const Task = styled(SpottableButton)<{ $checked: boolean }>`
   }
 `;
 
+const Task = styled(SpottableButton)<{ $checked: boolean }>`
+  ${taskItem}
+
+  &:hover,
+  &:focus {
+    border-color: ${({ theme }) => theme.color.primary};
+  }
+`;
+
+const PreviewTask = styled.div<{ $checked: boolean }>`
+  ${taskItem}
+`;
+
 const Check = styled.i<{ $checked: boolean }>`
   flex-shrink: 0;
   display: grid;
@@ -146,27 +142,50 @@ const Check = styled.i<{ $checked: boolean }>`
   background: ${({ theme, $checked }) => ($checked ? theme.color.primary : '#fff')};
 `;
 
+const LastDayNote = styled.p`
+  text-align: center;
+  font-size: 14px;
+  color: ${({ theme }) => theme.color.textSub};
+`;
+
+/** 일차 카드 상단: 카테고리 · n일 차 · 오른쪽 태그 */
+function DayHeader({ day, tag }: { day: RoadmapDay; tag: string }) {
+  return (
+    <>
+      <DayMeta>
+        <Badge $color={CATEGORY_COLOR[day.category]}>{CATEGORY_LABEL[day.category]}</Badge>
+        <span>{day.day}일 차</span>
+        <Tag>{tag}</Tag>
+      </DayMeta>
+      <h3>{day.title}</h3>
+      <p>{day.summary}</p>
+    </>
+  );
+}
+
 interface Props {
   /** 수준 진단 점수 (0 ~ 100) → 구간별 로드맵 */
   score: number;
+  /** 로드맵 시작일 'YYYY-MM-DD' (이 날이 1일 차) */
+  startDate: string;
   completed: string[];
   onToggle: (taskId: string) => void;
   onRetry: () => void;
 }
 
-/** 1단계: 매너 및 청결 로드맵 트래킹 */
-export function Roadmap({ score, completed, onToggle, onRetry }: Props) {
-  // 진단 직후 로드맵이 열리면 첫 미션으로 포커스 이동
+/** 1단계: 매너 및 청결 로드맵 트래킹 (하루 단위) */
+export function Roadmap({ score, startDate, completed, onToggle, onRetry }: Props) {
+  // 진단 직후 로드맵이 열리면 오늘의 첫 미션으로 포커스 이동
   useEffect(() => {
     Spotlight.focus('roadmap-tasks');
   }, []);
 
   const level = getLevel(score);
-  const stages = ROADMAPS[level];
-  const isStageDone = (stageIndex: number) =>
-    stages[stageIndex].tasks.every((t) => completed.includes(t.id));
-  /** 아직 다 못 끝낸 첫 단계를 추천 단계로 강조 */
-  const currentIndex = stages.findIndex((_, i) => !isStageDone(i));
+  const days = ROADMAPS[level];
+  const todayNumber = getRoadmapDay(startDate, days.length);
+  const today = days[todayNumber - 1];
+  const tomorrow = days[todayNumber] as RoadmapDay | undefined;
+  const todayDone = today.tasks.every((t) => completed.includes(t.id));
 
   return (
     <Section>
@@ -175,63 +194,69 @@ export function Roadmap({ score, completed, onToggle, onRetry }: Props) {
           <SectionTitle>
             나의 매너 로드맵 <Badge>{LEVEL_LABEL[level]} · {score}점</Badge>
           </SectionTitle>
-          <SectionDesc>단계별 미션을 실천하고 체크해 보세요. 완료할수록 매너 스코어가 올라가요.</SectionDesc>
+          <SectionDesc>
+            하루에 한 걸음씩, 오늘의 미션을 실천하고 체크해 보세요. ({days.length}일 중 {todayNumber}일 차)
+          </SectionDesc>
         </div>
         <Button as={SpottableButton} type="button" $variant="ghost" onClick={onRetry}>
           수준 다시 진단하기
         </Button>
       </Head>
 
-      <Track spotlightId="roadmap-tasks">
-        {stages.map((stage, stageIndex) => {
-          const done = isStageDone(stageIndex);
-          const isRecommended = stageIndex === currentIndex;
-          return (
-            <Node key={stage.id}>
-              <Dot $done={done} $color={CATEGORY_COLOR[stage.category]}>
-                {done ? '✓' : stageIndex + 1}
-              </Dot>
-              <StageCard $highlight={isRecommended}>
-                <StageMeta>
-                  <Badge $color={CATEGORY_COLOR[stage.category]}>{CATEGORY_LABEL[stage.category]}</Badge>
-                  <span>{stage.period}</span>
-                  {isRecommended && <Recommend>추천 단계</Recommend>}
-                </StageMeta>
-                <h3>{stage.title}</h3>
-                <p>{stage.summary}</p>
-                <Tasks>
-                  {stage.tasks.map((task) => {
-                    const checked = completed.includes(task.id);
-                    return (
-                      <li key={task.id}>
-                        <Task
-                          type="button"
-                          role="checkbox"
-                          aria-checked={checked}
-                          $checked={checked}
-                          onClick={() => onToggle(task.id)}
-                        >
-                          <Check $checked={checked}>{checked ? '✓' : ''}</Check>
-                          <span>
-                            <strong>{task.title}</strong>
-                            <small>{task.description}</small>
-                          </span>
-                        </Task>
-                      </li>
-                    );
-                  })}
-                </Tasks>
-              </StageCard>
-            </Node>
-          );
-        })}
-      </Track>
+      <Days>
+        <DayCard $highlight>
+          <DayHeader day={today} tag={todayDone ? '오늘 미션 완료!' : '오늘의 미션'} />
+          <Tasks spotlightId="roadmap-tasks">
+            {today.tasks.map((task) => {
+              const checked = completed.includes(task.id);
+              return (
+                <li key={task.id}>
+                  <Task
+                    type="button"
+                    role="checkbox"
+                    aria-checked={checked}
+                    $checked={checked}
+                    onClick={() => onToggle(task.id)}
+                  >
+                    <Check $checked={checked}>{checked ? '✓' : ''}</Check>
+                    <span>
+                      <strong>{task.title}</strong>
+                      <small>{task.description}</small>
+                    </span>
+                  </Task>
+                </li>
+              );
+            })}
+          </Tasks>
+        </DayCard>
+
+        {tomorrow ? (
+          <TomorrowCard $highlight={false} aria-label={`내일 미션 미리보기: ${tomorrow.title}`}>
+            <DayHeader day={tomorrow} tag="내일 열려요" />
+            <PreviewTasks aria-hidden>
+              {tomorrow.tasks.map((task) => (
+                <li key={task.id}>
+                  <PreviewTask $checked={false}>
+                    <Check $checked={false} />
+                    <span>
+                      <strong>{task.title}</strong>
+                      <small>{task.description}</small>
+                    </span>
+                  </PreviewTask>
+                </li>
+              ))}
+            </PreviewTasks>
+          </TomorrowCard>
+        ) : (
+          <LastDayNote>
+            로드맵 마지막 날이에요! 다 마치면 수준을 다시 진단해서 다음 로드맵을 받아 보세요.
+          </LastDayNote>
+        )}
+      </Days>
 
       <KeyHint>
         <kbd>↑</kbd>
-        <kbd>↓</kbd>
-        <kbd>←</kbd>
-        <kbd>→</kbd> 로 이동, <kbd>Enter</kbd> 로 완료 체크
+        <kbd>↓</kbd> 로 이동, <kbd>Enter</kbd> 로 완료 체크
       </KeyHint>
     </Section>
   );

@@ -9,9 +9,9 @@ import type { TabKey } from '../components/Header';
 import { MannerScore } from '../components/MannerScore';
 import { Roadmap } from '../components/Roadmap';
 import { CHALLENGES } from '../data/challenges';
-import { getLevel, ROADMAPS } from '../data/roadmap';
+import { getLevel, ROADMAPS, toDateKey } from '../data/roadmap';
 import { useAuth } from '../hooks/useAuth';
-import { useDiagnosisScore } from '../hooks/useDiagnosisScore';
+import { useDiagnosisScore, useRoadmapStart } from '../hooks/useDiagnosisScore';
 import { useLocalStorage, userKey } from '../hooks/useLocalStorage';
 
 const Container = styled.div`
@@ -48,6 +48,7 @@ export function MainPage() {
   const uid = user?.uid ?? 'guest';
   const [tab, setTab] = useState<TabKey>('roadmap');
   const [score] = useDiagnosisScore(uid);
+  const [roadmapStart, setRoadmapStart] = useRoadmapStart(uid);
   const [completed, setCompleted] = useLocalStorage<string[]>(userKey(uid, 'completed'), []);
 
   // 진행률은 내 점수 구간의 로드맵 미션만으로 계산 (재진단으로 구간이 바뀌어도 섞이지 않게)
@@ -67,6 +68,8 @@ export function MainPage() {
     .reduce((sum, id) => sum + (CHALLENGES.find((c) => c.id === id)?.point ?? 0), 0);
 
   const toggleTask = (taskId: string) => {
+    // 시작일 없이 진단만 했던 기존 사용자는 첫 체크한 날을 1일 차로 저장
+    if (roadmapStart === null) setRoadmapStart(toDateKey());
     setCompleted((prev) =>
       prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId],
     );
@@ -98,6 +101,7 @@ export function MainPage() {
         {tab === 'roadmap' && score !== null && (
           <Roadmap
             score={score}
+            startDate={roadmapStart ?? toDateKey()}
             completed={completed}
             onToggle={toggleTask}
             onRetry={() => navigate('/onboarding')}

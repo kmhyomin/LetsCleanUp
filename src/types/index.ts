@@ -21,11 +21,11 @@ export interface RoadmapTask {
   description: string;
 }
 
-export interface RoadmapStage {
+export interface RoadmapDay {
   id: string;
+  /** 몇 일 차 미션인지 (1부터) */
+  day: number;
   category: Category;
-  /** 진행 시기 표시 (예: '1주 차') */
-  period: string;
   title: string;
   summary: string;
   tasks: RoadmapTask[];

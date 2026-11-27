@@ -7,3 +7,7 @@ import { useLocalStorage, userKey } from './useLocalStorage';
  */
 export const useDiagnosisScore = (uid: string) =>
   useLocalStorage<number | null>(userKey(uid, 'diagnosisScore'), null);
+
+/** 로드맵 시작일 'YYYY-MM-DD' (진단을 마친 날 = 1일 차) */
+export const useRoadmapStart = (uid: string) =>
+  useLocalStorage<string | null>(userKey(uid, 'roadmapStart'), null);
