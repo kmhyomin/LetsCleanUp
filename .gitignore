@@ -20,3 +20,7 @@ npm-debug.log*
 .idea
 .DS_Store
 Thumbs.db
+
+# Firebase 서비스 계정 키 파일 (비밀 — 절대 커밋 금지)
+service-account*.json
+*-firebase-adminsdk-*.json

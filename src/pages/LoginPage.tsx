@@ -30,7 +30,7 @@ export function LoginPage() {
       <SocialLoginButtons
         disabled={pending}
         onGoogle={() => run(loginWithGoogle, goNext)}
-        onNaver={() => run(loginWithNaver)}
+        onNaver={() => run(() => loginWithNaver(from))}
       />
 
       <Divider>또는 이메일로 로그인</Divider>
