@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
 import styled from 'styled-components';
+import { scoreColor, TYPE_ICON } from '../data/spotStyle';
 import { useCleanSpots, useCongestion } from '../hooks/queries';
+import { KAKAO_MAP_KEY } from '../lib/kakaoMap';
 import type { CleanSpot } from '../types';
 import { Badge, Card, KeyHint, Section, SectionDesc, SectionTitle } from './common';
+import { KakaoSpotMap } from './KakaoSpotMap';
 import { SpotlightContainer, SpotlightList, SpottableButton } from './spotlight';
 
 const Filters = styled(SpotlightContainer)`
@@ -38,7 +41,7 @@ const MapBox = styled.div`
   background: #f8fafc;
   overflow: hidden;
 
-  svg {
+  & > svg {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -61,6 +64,20 @@ const Pin = styled.button<{ $color: string; $active: boolean }>`
   box-shadow: ${({ $active, $color }) => ($active ? `0 0 0 6px ${$color}33` : 'none')};
   transition: all 0.2s;
   z-index: ${({ $active }) => ($active ? 2 : 1)};
+`;
+
+/** 간이 지도일 때 아래쪽 안내 문구 */
+const MapNotice = styled.p`
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: ${({ theme }) => theme.radius.sm};
+  color: ${({ theme }) => theme.color.textSub};
+  background: rgba(255, 255, 255, 0.92);
 `;
 
 const List = styled(SpotlightList)`
@@ -170,26 +187,21 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'park', label: '공원' },
 ];
 
-const TYPE_ICON: Record<CleanSpot['type'], string> = {
-  restroom: '🚻',
-  station: '🚇',
-  park: '🌳',
-};
-
-const scoreColor = (score: number) =>
-  score >= 90 ? '#16a34a' : score >= 75 ? '#0ea5e9' : '#f59e0b';
-
 const CONGESTION_COLOR = { 여유: '#16a34a', 보통: '#f59e0b', 혼잡: '#ef4444' } as const;
 
 /**
- * 3단계: 클린 & 매너 스팟 지도
- * 카카오맵/네이버지도 API 키 연동 전까지는 자체 SVG 지도로 노드를 시각화합니다.
+ * 클린 & 매너 스팟 지도
+ * - 카카오맵 키(VITE_KAKAO_MAP_KEY)가 있으면 카카오맵 위에 스팟 표시
+ * - 키가 없거나 지도를 못 불러오면 자체 간이 지도로 대체 (화면이 비지 않게, 지도 영역만 바뀜)
  */
 export function CleanMap() {
   const { data: spots = [], isPending, isError } = useCleanSpots();
   const { data: congestion = [] } = useCongestion();
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** 카카오맵 로드 실패 사유 (있으면 간이 지도로 대체) */
+  const [kakaoError, setKakaoError] = useState<string | null>(null);
+  const useKakao = KAKAO_MAP_KEY !== '' && kakaoError === null;
 
   const filtered = useMemo(
     () =>
@@ -230,36 +242,59 @@ export function CleanMap() {
 
       {!isPending && !isError && (
         <Layout>
-          <MapBox aria-label="클린 스팟 지도">
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-              <path d="M0 62 C 20 55, 35 70, 55 62 S 85 55, 100 66" stroke="#bae6fd" strokeWidth="6" fill="none" />
-              <path d="M10 0 L 30 100" stroke="#e5e7eb" strokeWidth="1.5" />
-              <path d="M0 35 L 100 28" stroke="#e5e7eb" strokeWidth="1.5" />
-              <path d="M65 0 L 70 100" stroke="#e5e7eb" strokeWidth="1.5" />
-              {/* 로드맵 노드 연결선: 청결 점수 순서대로 */}
-              <polyline
-                points={filtered.map((s) => `${s.x},${s.y}`).join(' ')}
-                stroke="#16a34a"
-                strokeWidth="0.6"
-                strokeDasharray="2 1.5"
-                fill="none"
+          {useKakao ? (
+            <MapBox aria-label="클린 스팟 지도">
+              <KakaoSpotMap
+                spots={filtered}
+                selected={selected}
+                onSelect={setSelectedId}
+                onLoadError={setKakaoError}
               />
-            </svg>
-            {filtered.map((spot) => (
-              <Pin
-                key={spot.id}
-                type="button"
-                style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
-                $color={scoreColor(spot.cleanScore)}
-                $active={spot.id === selected?.id}
-                onClick={() => setSelectedId(spot.id)}
-                tabIndex={-1}
-                aria-label={spot.name}
-              >
-                {TYPE_ICON[spot.type]}
-              </Pin>
-            ))}
-          </MapBox>
+            </MapBox>
+          ) : (
+            <MapBox aria-label="클린 스팟 지도 (간이)">
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+                <path d="M0 62 C 20 55, 35 70, 55 62 S 85 55, 100 66" stroke="#bae6fd" strokeWidth="6" fill="none" />
+                <path d="M10 0 L 30 100" stroke="#e5e7eb" strokeWidth="1.5" />
+                <path d="M0 35 L 100 28" stroke="#e5e7eb" strokeWidth="1.5" />
+                <path d="M65 0 L 70 100" stroke="#e5e7eb" strokeWidth="1.5" />
+                {/* 로드맵 노드 연결선: 청결 점수 순서대로 */}
+                <polyline
+                  points={filtered.map((s) => `${s.x},${s.y}`).join(' ')}
+                  stroke="#16a34a"
+                  strokeWidth="0.6"
+                  strokeDasharray="2 1.5"
+                  fill="none"
+                />
+              </svg>
+              {filtered.map((spot) => (
+                <Pin
+                  key={spot.id}
+                  type="button"
+                  style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
+                  $color={scoreColor(spot.cleanScore)}
+                  $active={spot.id === selected?.id}
+                  onClick={() => setSelectedId(spot.id)}
+                  tabIndex={-1}
+                  aria-label={spot.name}
+                >
+                  {TYPE_ICON[spot.type]}
+                </Pin>
+              ))}
+              {kakaoError ? (
+                <MapNotice role="status">
+                  실제 지도를 불러오지 못해 간이 지도로 보여드려요.
+                  {import.meta.env.DEV && ` (${kakaoError})`}
+                </MapNotice>
+              ) : (
+                import.meta.env.DEV && (
+                  <MapNotice>
+                    개발 모드 안내: .env.local 에 VITE_KAKAO_MAP_KEY 를 넣으면 카카오맵으로 보여요.
+                  </MapNotice>
+                )
+              )}
+            </MapBox>
+          )}
 
           <List spotlightId="spot-list">
             {filtered.map((spot, i) => (

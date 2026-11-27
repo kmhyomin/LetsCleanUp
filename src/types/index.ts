@@ -49,7 +49,10 @@ export interface CleanSpot {
   name: string;
   type: 'restroom' | 'station' | 'park';
   address: string;
-  /** 지도 위 상대 좌표 (0 ~ 100) */
+  /** 실제 위치 (위도 · 경도) — 카카오맵 표시용 */
+  lat: number;
+  lng: number;
+  /** 간이 지도 위 상대 좌표 (0 ~ 100) — 카카오맵을 못 불러올 때 대체 지도용 */
   x: number;
   y: number;
   cleanScore: number;
