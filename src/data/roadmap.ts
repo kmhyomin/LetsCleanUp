@@ -40,6 +40,28 @@ export const getRoadmapDay = (
   return Math.min(Math.max(diff + 1, 1), totalDays);
 };
 
+/**
+ * 연속 실천일: 그날 미션을 모두 끝낸 날이 오늘(또는 어제)까지 며칠 이어졌는지
+ * - 로드맵은 그날 미션만 체크할 수 있어서, n일 차 미션 완료 = 그 날짜에 실천한 것
+ * - 오늘 미션을 아직 안 끝냈어도 어제까지 이어졌다면 연속 기록은 유지 (오늘이 끝나기 전이니까)
+ */
+export const getStreak = (
+  days: RoadmapDay[],
+  startDate: string | null | undefined,
+  completed: string[],
+  today = toDateKey(),
+) => {
+  const todayNumber = getRoadmapDay(startDate, days.length, today);
+  const isDone = (dayNumber: number) =>
+    days[dayNumber - 1].tasks.every((t) => completed.includes(t.id));
+
+  let streak = 0;
+  for (let n = isDone(todayNumber) ? todayNumber : todayNumber - 1; n >= 1 && isDone(n); n--) {
+    streak++;
+  }
+  return streak;
+};
+
 /** 일차 데이터 작성 헬퍼: id 는 '{수준 접두어}-d{일차}-t{순번}' 로 자동 생성 */
 const day = (
   prefix: string,

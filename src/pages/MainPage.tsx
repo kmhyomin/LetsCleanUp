@@ -9,7 +9,7 @@ import type { TabKey } from '../components/Header';
 import { MannerScore } from '../components/MannerScore';
 import { Roadmap } from '../components/Roadmap';
 import { CHALLENGES } from '../data/challenges';
-import { getLevel, ROADMAPS, toDateKey } from '../data/roadmap';
+import { getLevel, getStreak, ROADMAPS, toDateKey } from '../data/roadmap';
 import { useAuth } from '../hooks/useAuth';
 import { useDiagnosisScore, useRoadmapStart } from '../hooks/useDiagnosisScore';
 import { useLocalStorage, userKey } from '../hooks/useLocalStorage';
@@ -51,10 +51,9 @@ export function MainPage() {
   const [roadmapStart, setRoadmapStart] = useRoadmapStart(uid);
   const [completed, setCompleted] = useLocalStorage<string[]>(userKey(uid, 'completed'), []);
 
-  // 진행률은 내 점수 구간의 로드맵 미션만으로 계산 (재진단으로 구간이 바뀌어도 섞이지 않게)
-  const roadmapTaskIds = ROADMAPS[getLevel(score ?? 0)].flatMap((stage) => stage.tasks.map((t) => t.id));
-  const roadmapProgress =
-    roadmapTaskIds.filter((id) => completed.includes(id)).length / roadmapTaskIds.length;
+  // 연속 실천일은 내 점수 구간 로드맵 기준 (재진단하면 새 로드맵으로 다시 시작)
+  const roadmapDays = ROADMAPS[getLevel(score ?? 0)];
+  const streak = getStreak(roadmapDays, roadmapStart, completed);
   /** 날짜별 챌린지 인증 기록 { '2026-11-04': ['c1', 'c2'] } */
   const [certifications, setCertifications] = useLocalStorage<Record<string, string[]>>(
     userKey(uid, 'certifications'),
@@ -94,7 +93,7 @@ export function MainPage() {
         userName={user?.displayName ?? user?.email ?? '회원'}
         onLogout={() => logout()}
       />
-      <MannerScore progress={roadmapProgress} points={points} />
+      <MannerScore streak={streak} totalDays={roadmapDays.length} points={points} />
 
       <Main>
         {/* score 는 RequireLevel 에서 확인했지만, 타입상 null 일 수 있어 한 번 더 확인 */}

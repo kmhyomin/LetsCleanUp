@@ -72,22 +72,25 @@ const Stat = styled.div`
 `;
 
 interface Props {
-  /** 로드맵 진행률 (0 ~ 1) */
-  progress: number;
+  /** 로드맵 연속 실천일 */
+  streak: number;
+  /** 로드맵 전체 일수 (연속 실천일 만점 기준) */
+  totalDays: number;
   /** 챌린지 누적 포인트 */
   points: number;
 }
 
 /**
  * 메인 화면 '쾌적 매너 스코어'
- * 로드맵 진행률 60% + 챌린지 포인트 20% + 대기 쾌적도 20%
+ * 연속 실천일 60% + 챌린지 포인트 20% + 대기 쾌적도 20%
  */
-export function MannerScore({ progress, points }: Props) {
+export function MannerScore({ streak, totalDays, points }: Props) {
   const { data: air, isPending, isError } = useAirQuality();
 
+  const streakScore = Math.min(streak / totalDays, 1) * 100;
   const airScore = air ? Math.max(0, 100 - air.pm10) : 50;
   const pointScore = Math.min(points, 100);
-  const total = Math.round(progress * 100 * 0.6 + pointScore * 0.2 + airScore * 0.2);
+  const total = Math.round(streakScore * 0.6 + pointScore * 0.2 + airScore * 0.2);
 
   return (
     <Wrapper>
@@ -97,8 +100,8 @@ export function MannerScore({ progress, points }: Props) {
       </ScoreCircle>
       <Stats>
         <Stat>
-          <dt>로드맵 진행률</dt>
-          <dd>{Math.round(progress * 100)}%</dd>
+          <dt>연속 실천일</dt>
+          <dd>{streak > 0 ? `🔥 ${streak}일 연속` : '오늘부터 시작!'}</dd>
         </Stat>
         <Stat>
           <dt>챌린지 포인트</dt>
