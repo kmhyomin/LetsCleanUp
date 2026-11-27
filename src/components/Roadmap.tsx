@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Spotlight } from '@enact/spotlight';
-import styled, { css } from 'styled-components';
+import styled from 'styled-components';
 import { CATEGORY_COLOR, CATEGORY_LABEL } from '../data/category';
 import { getLevel, getRoadmapDay, LEVEL_LABEL, ROADMAPS } from '../data/roadmap';
 import type { RoadmapDay } from '../types';
@@ -46,14 +46,16 @@ const DayCard = styled(Card)<{ $highlight: boolean }>`
   }
 `;
 
-/** 내일 미션 미리보기: 아래로 갈수록 투명해지며 사라지는 카드 (클릭 · 포커스 불가) */
+/**
+ * 내일 미리보기: 주제(제목)만 살짝 보이고 아래로 갈수록 투명해지는 카드
+ * 미션 내용은 내일 열릴 때까지 보이지 않게 아예 그리지 않아요. (클릭 · 포커스 불가)
+ */
 const TomorrowCard = styled(DayCard)`
-  max-height: 210px;
-  overflow: hidden;
+  padding-bottom: 48px;
   pointer-events: none;
   user-select: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.5) 40%, transparent 85%);
+  mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.5) 40%, transparent 85%);
 `;
 
 const DayMeta = styled.div`
@@ -70,7 +72,7 @@ const Tag = styled.span`
   color: ${({ theme }) => theme.color.primary};
 `;
 
-const taskList = css`
+const Tasks = styled(SpotlightList)`
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -79,15 +81,7 @@ const taskList = css`
   list-style: none;
 `;
 
-const Tasks = styled(SpotlightList)`
-  ${taskList}
-`;
-
-const PreviewTasks = styled.ul`
-  ${taskList}
-`;
-
-const taskItem = css<{ $checked: boolean }>`
+const Task = styled(SpottableButton)<{ $checked: boolean }>`
   display: flex;
   align-items: center;
   gap: 12px;
@@ -112,19 +106,11 @@ const taskItem = css<{ $checked: boolean }>`
     font-size: 13px;
     color: ${({ theme }) => theme.color.textSub};
   }
-`;
-
-const Task = styled(SpottableButton)<{ $checked: boolean }>`
-  ${taskItem}
 
   &:hover,
   &:focus {
     border-color: ${({ theme }) => theme.color.primary};
   }
-`;
-
-const PreviewTask = styled.div<{ $checked: boolean }>`
-  ${taskItem}
 `;
 
 const Check = styled.i<{ $checked: boolean }>`
@@ -233,19 +219,6 @@ export function Roadmap({ score, startDate, completed, onToggle, onRetry }: Prop
         {tomorrow ? (
           <TomorrowCard $highlight={false} aria-label={`내일 미션 미리보기: ${tomorrow.title}`}>
             <DayHeader day={tomorrow} tag="내일 열려요" />
-            <PreviewTasks aria-hidden>
-              {tomorrow.tasks.map((task) => (
-                <li key={task.id}>
-                  <PreviewTask $checked={false}>
-                    <Check $checked={false} />
-                    <span>
-                      <strong>{task.title}</strong>
-                      <small>{task.description}</small>
-                    </span>
-                  </PreviewTask>
-                </li>
-              ))}
-            </PreviewTasks>
           </TomorrowCard>
         ) : (
           <LastDayNote>
