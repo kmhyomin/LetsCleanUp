@@ -64,12 +64,6 @@ const Tab = styled(SpottableButton)<{ $selected: boolean }>`
   color: ${({ theme, $selected }) => ($selected ? '#fff' : theme.color.text)};
   background: ${({ theme, $selected }) => ($selected ? theme.color.primary : 'transparent')};
 
-  small {
-    font-size: 11px;
-    font-weight: 500;
-    opacity: 0.8;
-  }
-
   &:focus:not([aria-selected='true']) {
     background: ${({ theme }) => theme.color.primarySoft};
   }
@@ -118,10 +112,10 @@ const LogoutButton = styled(SpottableButton)`
 
 export type TabKey = 'roadmap' | 'challenge' | 'map';
 
-const TABS: { key: TabKey; label: string; step: string }[] = [
-  { key: 'roadmap', label: '매너 로드맵', step: '1단계' },
-  { key: 'challenge', label: '매너 챌린지', step: '2단계' },
-  { key: 'map', label: '클린 스팟 지도', step: '3단계' },
+const TABS: { key: TabKey; label: string }[] = [
+  { key: 'roadmap', label: '매너 로드맵' },
+  { key: 'challenge', label: '매너 챌린지' },
+  { key: 'map', label: '클린 스팟 지도' },
 ];
 
 interface Props {
@@ -153,7 +147,6 @@ export function Header({ current, onChange, userName, onLogout }: Props) {
               $selected={current === tab.key}
               onClick={() => onChange(tab.key)}
             >
-              <small>{tab.step}</small>
               {tab.label}
             </Tab>
           ))}
