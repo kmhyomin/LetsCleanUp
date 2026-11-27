@@ -7,6 +7,7 @@ import { GlobalStyle } from './styles/GlobalStyle';
 import { theme } from './styles/theme';
 import { SpotlightRootDecorator } from '@enact/spotlight/SpotlightRootDecorator';
 import { AuthProvider } from './contexts/AuthProvider';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import App from './App.tsx';
 
 // Enact Spotlight: 상하좌우 방향키(5-way) 포커스 이동을 앱 전체에 적용
@@ -26,11 +27,14 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={theme}>
         <GlobalStyle />
-        <BrowserRouter>
-          <AuthProvider>
-            <SpotlightApp />
-          </AuthProvider>
-        </BrowserRouter>
+        {/* 어느 화면에서 에러가 나도 흰 화면 대신 안내 화면을 보여줘요 */}
+        <ErrorBoundary>
+          <BrowserRouter>
+            <AuthProvider>
+              <SpotlightApp />
+            </AuthProvider>
+          </BrowserRouter>
+        </ErrorBoundary>
       </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,
