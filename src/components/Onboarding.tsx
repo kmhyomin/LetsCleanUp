@@ -3,7 +3,6 @@ import styled from 'styled-components';
 import { MAX_QUIZ_SCORE, QUIZ_QUESTIONS } from '../data/quiz';
 import { CATEGORY_COLOR, CATEGORY_LABEL } from '../data/category';
 import { Spotlight } from '@enact/spotlight';
-import type { Level } from '../types';
 import { Badge, Card, KeyHint, Section, SectionDesc, SectionTitle } from './common';
 import { SpotlightContainer, SpottableButton } from './spotlight';
 
@@ -61,15 +60,12 @@ const Option = styled(SpottableButton)`
 `;
 
 interface Props {
-  onComplete: (level: Level) => void;
+  /** 진단 점수 (0 ~ 100) */
+  onComplete: (score: number) => void;
 }
 
-const toLevel = (score: number): Level => {
-  const ratio = score / MAX_QUIZ_SCORE;
-  if (ratio < 0.4) return 'beginner';
-  if (ratio < 0.8) return 'intermediate';
-  return 'advanced';
-};
+/** 퀴즈 원점수 → 100점 만점 점수 */
+const toScore = (raw: number) => Math.round((raw / MAX_QUIZ_SCORE) * 100);
 
 /** 앱 초기 질의응답으로 사용자의 매너 수준을 파악합니다. */
 export function Onboarding({ onComplete }: Props) {
@@ -81,7 +77,7 @@ export function Onboarding({ onComplete }: Props) {
   const handleSelect = (index: number) => {
     const nextScore = score + question.options[index].score;
     if (step === QUIZ_QUESTIONS.length - 1) {
-      onComplete(toLevel(nextScore));
+      onComplete(toScore(nextScore));
       return;
     }
     setScore(nextScore);

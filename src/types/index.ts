@@ -1,4 +1,5 @@
-export type Level = 'beginner' | 'intermediate' | 'advanced';
+/** 진단 점수 구간별 수준 (높은 순) */
+export type Level = 'excellent' | 'good' | 'fair' | 'poor' | 'starter';
 
 export type Category = 'transit' | 'restroom' | 'public' | 'self';
 
@@ -22,8 +23,9 @@ export interface RoadmapTask {
 
 export interface RoadmapStage {
   id: string;
-  level: Level;
   category: Category;
+  /** 진행 시기 표시 (예: '1주 차') */
+  period: string;
   title: string;
   summary: string;
   tasks: RoadmapTask[];

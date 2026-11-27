@@ -2,8 +2,7 @@ import { useEffect } from 'react';
 import { Spotlight } from '@enact/spotlight';
 import styled from 'styled-components';
 import { CATEGORY_COLOR, CATEGORY_LABEL } from '../data/category';
-import { LEVEL_LABEL, LEVEL_ORDER, ROADMAP } from '../data/roadmap';
-import type { Level } from '../types';
+import { getLevel, LEVEL_LABEL, ROADMAPS } from '../data/roadmap';
 import { Badge, Button, Card, KeyHint, Section, SectionDesc, SectionTitle } from './common';
 import { SpotlightList, SpottableButton } from './spotlight';
 
@@ -148,27 +147,33 @@ const Check = styled.i<{ $checked: boolean }>`
 `;
 
 interface Props {
-  level: Level;
+  /** 수준 진단 점수 (0 ~ 100) → 구간별 로드맵 */
+  score: number;
   completed: string[];
   onToggle: (taskId: string) => void;
   onRetry: () => void;
 }
 
 /** 1단계: 매너 및 청결 로드맵 트래킹 */
-export function Roadmap({ level, completed, onToggle, onRetry }: Props) {
+export function Roadmap({ score, completed, onToggle, onRetry }: Props) {
   // 진단 직후 로드맵이 열리면 첫 미션으로 포커스 이동
   useEffect(() => {
     Spotlight.focus('roadmap-tasks');
   }, []);
 
-  const userLevelIndex = LEVEL_ORDER.indexOf(level);
+  const level = getLevel(score);
+  const stages = ROADMAPS[level];
+  const isStageDone = (stageIndex: number) =>
+    stages[stageIndex].tasks.every((t) => completed.includes(t.id));
+  /** 아직 다 못 끝낸 첫 단계를 추천 단계로 강조 */
+  const currentIndex = stages.findIndex((_, i) => !isStageDone(i));
 
   return (
     <Section>
       <Head>
         <div>
           <SectionTitle>
-            나의 매너 로드맵 <Badge>{LEVEL_LABEL[level]}</Badge>
+            나의 매너 로드맵 <Badge>{LEVEL_LABEL[level]} · {score}점</Badge>
           </SectionTitle>
           <SectionDesc>단계별 미션을 실천하고 체크해 보세요. 완료할수록 매너 스코어가 올라가요.</SectionDesc>
         </div>
@@ -178,9 +183,9 @@ export function Roadmap({ level, completed, onToggle, onRetry }: Props) {
       </Head>
 
       <Track spotlightId="roadmap-tasks">
-        {ROADMAP.map((stage, stageIndex) => {
-          const done = stage.tasks.every((t) => completed.includes(t.id));
-          const isRecommended = LEVEL_ORDER.indexOf(stage.level) === userLevelIndex;
+        {stages.map((stage, stageIndex) => {
+          const done = isStageDone(stageIndex);
+          const isRecommended = stageIndex === currentIndex;
           return (
             <Node key={stage.id}>
               <Dot $done={done} $color={CATEGORY_COLOR[stage.category]}>
@@ -189,7 +194,7 @@ export function Roadmap({ level, completed, onToggle, onRetry }: Props) {
               <StageCard $highlight={isRecommended}>
                 <StageMeta>
                   <Badge $color={CATEGORY_COLOR[stage.category]}>{CATEGORY_LABEL[stage.category]}</Badge>
-                  <span>{LEVEL_LABEL[stage.level]}</span>
+                  <span>{stage.period}</span>
                   {isRecommended && <Recommend>추천 단계</Recommend>}
                 </StageMeta>
                 <h3>{stage.title}</h3>

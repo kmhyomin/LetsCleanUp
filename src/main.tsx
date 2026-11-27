@@ -1,10 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'styled-components';
 import { GlobalStyle } from './styles/GlobalStyle';
 import { theme } from './styles/theme';
 import { SpotlightRootDecorator } from '@enact/spotlight/SpotlightRootDecorator';
+import { AuthProvider } from './contexts/AuthProvider';
 import App from './App.tsx';
 
 // Enact Spotlight: 상하좌우 방향키(5-way) 포커스 이동을 앱 전체에 적용
@@ -24,7 +26,11 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={theme}>
         <GlobalStyle />
-        <SpotlightApp />
+        <BrowserRouter>
+          <AuthProvider>
+            <SpotlightApp />
+          </AuthProvider>
+        </BrowserRouter>
       </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,

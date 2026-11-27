@@ -1,0 +1,22 @@
+# 의존성 · 빌드 결과
+node_modules
+dist
+dist-ssr
+*.local
+
+# 환경 변수 (Firebase 설정 등)
+.env
+.env.local
+.env.*.local
+
+# 로그
+logs
+*.log
+npm-debug.log*
+
+# 에디터 · OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
