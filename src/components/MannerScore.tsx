@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import { useAirQuality } from '../hooks/queries';
+import type { MannerScoreResult } from '../hooks/useMannerScore';
 import { Card } from './common';
 
 const Wrapper = styled(Card)`
@@ -74,23 +74,15 @@ const Stat = styled.div`
 interface Props {
   /** 로드맵 연속 실천일 */
   streak: number;
-  /** 로드맵 전체 일수 (연속 실천일 만점 기준) */
-  totalDays: number;
   /** 챌린지 누적 포인트 */
   points: number;
+  /** useMannerScore 계산 결과 */
+  score: MannerScoreResult;
 }
 
-/**
- * 메인 화면 '쾌적 매너 스코어'
- * 연속 실천일 60% + 챌린지 포인트 20% + 대기 쾌적도 20%
- */
-export function MannerScore({ streak, totalDays, points }: Props) {
-  const { data: air, isPending, isError } = useAirQuality();
-
-  const streakScore = Math.min(streak / totalDays, 1) * 100;
-  const airScore = air ? Math.max(0, 100 - air.pm10) : 50;
-  const pointScore = Math.min(points, 100);
-  const total = Math.round(streakScore * 0.6 + pointScore * 0.2 + airScore * 0.2);
+/** 메인 화면 '쾌적 매너 스코어' 카드 (계산은 useMannerScore) */
+export function MannerScore({ streak, points, score }: Props) {
+  const { total, air, isPending, isError } = score;
 
   return (
     <Wrapper>
