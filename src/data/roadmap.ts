@@ -29,8 +29,14 @@ export const toDateKey = (date = new Date()) => {
 };
 
 /** 로드맵 시작일로부터 오늘이 몇 일 차인지 (1부터, 마지막 날 이후엔 마지막 날로 고정) */
-export const getRoadmapDay = (startDate: string, totalDays: number, today = toDateKey()) => {
-  const diff = Math.round((Date.parse(today) - Date.parse(startDate)) / 86_400_000);
+export const getRoadmapDay = (
+  startDate: string | null | undefined,
+  totalDays: number,
+  today = toDateKey(),
+) => {
+  const diff = Math.round((Date.parse(today) - Date.parse(startDate ?? '')) / 86_400_000);
+  // 시작일이 없거나 깨진 값이면 1일 차로 (잘못된 저장값 하나로 화면 전체가 멈추지 않게)
+  if (!Number.isFinite(diff)) return 1;
   return Math.min(Math.max(diff + 1, 1), totalDays);
 };
 
