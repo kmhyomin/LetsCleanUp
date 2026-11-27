@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { loginWithEmail, loginWithGoogle, loginWithNaver } from '../api/auth';
+import { loginWithEmail, loginWithGoogle } from '../api/auth';
 import { AuthLayout } from '../components/auth/AuthLayout';
 import { Divider, ErrorText, Field, Form, Input, SwitchText } from '../components/auth/form';
 import { SocialLoginButtons } from '../components/auth/SocialLoginButtons';
@@ -30,7 +30,6 @@ export function LoginPage() {
       <SocialLoginButtons
         disabled={pending}
         onGoogle={() => run(loginWithGoogle, goNext)}
-        onNaver={() => run(() => loginWithNaver(from))}
       />
 
       <Divider>또는 이메일로 로그인</Divider>
