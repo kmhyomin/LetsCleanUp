@@ -1,15 +1,33 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import styled from 'styled-components';
-import { scoreColor, TYPE_ICON } from '../data/spotStyle';
-import { useCleanSpots, useCongestion } from '../hooks/queries';
+import { describeFirestoreError } from '../api/community';
+import { averageRating, scoreColor, TYPE_ICON } from '../data/spotStyle';
+import { useDeleteSpot, useReviews, useUserSpots } from '../hooks/community';
+import { useCleanSpots } from '../hooks/queries';
+import { useAuth } from '../hooks/useAuth';
 import { KAKAO_MAP_KEY } from '../lib/kakaoMap';
-import type { CleanSpot } from '../types';
-import { Badge, Card, KeyHint, Section, SectionDesc, SectionTitle } from './common';
+import type { CleanSpot, SpotReview } from '../types';
+import { Badge, Button, Card, KeyHint, Section, SectionDesc, SectionTitle } from './common';
 import { KakaoSpotMap } from './KakaoSpotMap';
+import { SpotRegisterForm } from './SpotRegisterForm';
+import { SpotReviews } from './SpotReviews';
 import { SpotlightContainer, SpotlightList, SpottableButton } from './spotlight';
+
+const Head = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+
+  ${({ theme }) => theme.media.mobile} {
+    flex-direction: column;
+    align-items: stretch;
+  }
+`;
 
 const Filters = styled(SpotlightContainer)`
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 `;
 
@@ -33,13 +51,14 @@ const Layout = styled.div`
   }
 `;
 
-const MapBox = styled.div`
+const MapBox = styled.div<{ $picking?: boolean }>`
   position: relative;
   min-height: 360px;
   border-radius: ${({ theme }) => theme.radius.md};
-  border: 1px solid ${({ theme }) => theme.color.border};
+  border: ${({ theme, $picking }) => ($picking ? `2px solid ${theme.color.primary}` : `1px solid ${theme.color.border}`)};
   background: #f8fafc;
   overflow: hidden;
+  cursor: ${({ $picking }) => ($picking ? 'crosshair' : 'auto')};
 
   & > svg {
     position: absolute;
@@ -66,7 +85,7 @@ const Pin = styled.button<{ $color: string; $active: boolean }>`
   z-index: ${({ $active }) => ($active ? 2 : 1)};
 `;
 
-/** 간이 지도일 때 아래쪽 안내 문구 */
+/** 지도 아래쪽 안내 문구 */
 const MapNotice = styled.p`
   position: absolute;
   left: 8px;
@@ -84,6 +103,8 @@ const List = styled(SpotlightList)`
   display: flex;
   flex-direction: column;
   gap: 8px;
+  max-height: 420px;
+  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -106,7 +127,6 @@ const SpotItem = styled(SpottableButton)`
     border-color: ${({ theme }) => theme.color.primary};
     background: ${({ theme }) => theme.color.primarySoft};
   }
-
 
   small {
     font-size: 12px;
@@ -136,6 +156,9 @@ const Rank = styled.i`
 
 const Detail = styled(Card)`
   h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: 17px;
   }
 
@@ -157,69 +180,138 @@ const Detail = styled(Card)`
   }
 `;
 
-const Congestions = styled.ul`
+const DetailMeta = styled.p`
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: ${({ theme }) => theme.color.textSub};
 
-  li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 14px;
-  }
-
-  small {
+  button {
     margin-left: auto;
-    color: ${({ theme }) => theme.color.textSub};
   }
 `;
 
-type Filter = 'all' | CleanSpot['type'];
+const Notice = styled(Card)`
+  font-size: 14px;
+  color: ${({ theme }) => theme.color.textSub};
+  background: #fffbeb;
+`;
+
+type Filter = 'all' | CleanSpot['type'] | 'user';
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: '전체' },
   { key: 'restroom', label: '화장실' },
   { key: 'station', label: '역사' },
   { key: 'park', label: '공원' },
+  { key: 'user', label: '사용자 제보' },
 ];
 
-const CONGESTION_COLOR = { 여유: '#16a34a', 보통: '#f59e0b', 혼잡: '#ef4444' } as const;
+/** 아직 리뷰가 없는 사용자 제보 장소 */
+const isUnrated = (spot: CleanSpot) => spot.source === 'user' && spot.cleanScore === 0;
 
 /**
  * 클린 & 매너 스팟 지도
- * - 카카오맵 키(VITE_KAKAO_MAP_KEY)가 있으면 카카오맵 위에 스팟 표시
- * - 키가 없거나 지도를 못 불러오면 자체 간이 지도로 대체 (화면이 비지 않게, 지도 영역만 바뀜)
+ * - 기본 스팟 + 사용자가 등록한 화장실(Firestore)을 함께 표시
+ * - 장소마다 리뷰(별점 + 한 줄 평)를 남길 수 있어요
+ * - 카카오맵 키가 없거나 지도를 못 불러오면 자체 간이 지도로 대체
  */
 export function CleanMap() {
-  const { data: spots = [], isPending, isError } = useCleanSpots();
-  const { data: congestion = [] } = useCongestion();
+  const { user } = useAuth();
+  const { data: officialSpots = [], isPending, isError } = useCleanSpots();
+  const userSpotsQuery = useUserSpots();
+  const reviewsQuery = useReviews();
+  const deleteSpot = useDeleteSpot();
+
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** 카카오맵 로드 실패 사유 (있으면 간이 지도로 대체) */
   const [kakaoError, setKakaoError] = useState<string | null>(null);
   const useKakao = KAKAO_MAP_KEY !== '' && kakaoError === null;
 
+  /** 화장실 등록 중인지 + 고른 위치 */
+  const [registering, setRegistering] = useState(false);
+  const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null);
+  const pickOnMap = useCallback((lat: number, lng: number) => setDraft({ lat, lng }), []);
+
+  const reviewsBySpot = useMemo(() => {
+    const map = new Map<string, SpotReview[]>();
+    for (const r of reviewsQuery.data ?? []) {
+      map.set(r.spotId, [...(map.get(r.spotId) ?? []), r]);
+    }
+    return map;
+  }, [reviewsQuery.data]);
+
+  // 기본 스팟 + 사용자 제보 장소 (제보 장소의 청결 점수 = 리뷰 평균 × 20)
+  const allSpots = useMemo<CleanSpot[]>(() => {
+    const official = officialSpots.map((s) => ({ ...s, source: 'official' as const }));
+    const reported = (userSpotsQuery.data ?? []).map((s) => {
+      const avg = averageRating(reviewsBySpot.get(s.id) ?? []);
+      return { ...s, cleanScore: avg === null ? 0 : Math.round(avg * 20) };
+    });
+    return [...official, ...reported];
+  }, [officialSpots, userSpotsQuery.data, reviewsBySpot]);
+
   const filtered = useMemo(
     () =>
-      spots
-        .filter((s) => filter === 'all' || s.type === filter)
+      allSpots
+        .filter((s) => filter === 'all' || (filter === 'user' ? s.source === 'user' : s.type === filter))
         .sort((a, b) => b.cleanScore - a.cleanScore),
-    [spots, filter],
+    [allSpots, filter],
   );
 
   // 선택된 스팟이 필터에서 빠지면 1위 스팟을 보여줌
   const selected = filtered.find((s) => s.id === selectedId) ?? filtered[0];
+  const selectedReviews = selected ? (reviewsBySpot.get(selected.id) ?? []) : [];
+  const selectedAvg = averageRating(selectedReviews);
+
+  const communityError = userSpotsQuery.error ?? reviewsQuery.error;
+
+  const startRegister = () => {
+    setRegistering(true);
+    setDraft(null);
+  };
+  const stopRegister = () => {
+    setRegistering(false);
+    setDraft(null);
+  };
 
   return (
     <Section>
-      <div>
-        <SectionTitle>클린 & 매너 스팟 지도</SectionTitle>
-        <SectionDesc>관리 상태가 우수한 쾌적 공공장소와 화장실을 확인하세요.</SectionDesc>
-      </div>
+      <Head>
+        <div>
+          <SectionTitle>클린 & 매너 스팟 지도</SectionTitle>
+          <SectionDesc>깨끗한 화장실을 찾고, 내가 찾은 곳을 등록하고, 리뷰를 남겨 보세요.</SectionDesc>
+        </div>
+        {!registering && (
+          <Button as={SpottableButton} type="button" onClick={startRegister}>
+            + 화장실 등록
+          </Button>
+        )}
+      </Head>
+
+      {communityError && (
+        <Notice role="status">
+          사용자 제보 · 리뷰를 불러오지 못했어요. {describeFirestoreError(communityError)}
+          {import.meta.env.DEV && ' (개발 모드 안내: Firestore 데이터베이스 생성 + firestore.rules 게시 필요)'}
+        </Notice>
+      )}
+
+      {registering && (
+        <SpotRegisterForm
+          position={draft}
+          onPositionChange={setDraft}
+          canPickOnMap={useKakao}
+          onCancel={stopRegister}
+          onDone={(spotId) => {
+            stopRegister();
+            setFilter('all');
+            setSelectedId(spotId);
+          }}
+        />
+      )}
 
       <Filters spotlightId="spot-filters">
         {FILTERS.map((f) => (
@@ -243,13 +335,16 @@ export function CleanMap() {
       {!isPending && !isError && (
         <Layout>
           {useKakao ? (
-            <MapBox aria-label="클린 스팟 지도">
+            <MapBox aria-label="클린 스팟 지도" $picking={registering}>
               <KakaoSpotMap
                 spots={filtered}
                 selected={selected}
                 onSelect={setSelectedId}
                 onLoadError={setKakaoError}
+                onPick={registering ? pickOnMap : undefined}
+                draft={registering ? draft : null}
               />
+              {registering && <MapNotice role="status">지도를 눌러 등록할 화장실 위치를 골라 주세요.</MapNotice>}
             </MapBox>
           ) : (
             <MapBox aria-label="클린 스팟 지도 (간이)">
@@ -258,21 +353,13 @@ export function CleanMap() {
                 <path d="M10 0 L 30 100" stroke="#e5e7eb" strokeWidth="1.5" />
                 <path d="M0 35 L 100 28" stroke="#e5e7eb" strokeWidth="1.5" />
                 <path d="M65 0 L 70 100" stroke="#e5e7eb" strokeWidth="1.5" />
-                {/* 로드맵 노드 연결선: 청결 점수 순서대로 */}
-                <polyline
-                  points={filtered.map((s) => `${s.x},${s.y}`).join(' ')}
-                  stroke="#16a34a"
-                  strokeWidth="0.6"
-                  strokeDasharray="2 1.5"
-                  fill="none"
-                />
               </svg>
               {filtered.map((spot) => (
                 <Pin
                   key={spot.id}
                   type="button"
                   style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
-                  $color={scoreColor(spot.cleanScore)}
+                  $color={isUnrated(spot) ? '#9ca3af' : scoreColor(spot.cleanScore)}
                   $active={spot.id === selected?.id}
                   onClick={() => setSelectedId(spot.id)}
                   tabIndex={-1}
@@ -297,36 +384,76 @@ export function CleanMap() {
           )}
 
           <List spotlightId="spot-list">
-            {filtered.map((spot, i) => (
-              <li key={spot.id}>
-                <SpotItem
-                  type="button"
-                  aria-current={spot.id === selected?.id}
-                  onClick={() => setSelectedId(spot.id)}
-                  onFocus={() => setSelectedId(spot.id)}
-                >
-                  <Rank>{i + 1}</Rank>
-                  <SpotText>
-                    <strong>
-                      {TYPE_ICON[spot.type]} {spot.name}
-                    </strong>
-                    <small>{spot.address}</small>
-                  </SpotText>
-                  <Badge $color={scoreColor(spot.cleanScore)}>{spot.cleanScore}점</Badge>
-                </SpotItem>
-              </li>
-            ))}
+            {filtered.length === 0 && <li>이 조건에 맞는 장소가 아직 없어요.</li>}
+            {filtered.map((spot, i) => {
+              const spotReviews = reviewsBySpot.get(spot.id) ?? [];
+              const avg = averageRating(spotReviews);
+              return (
+                <li key={spot.id}>
+                  <SpotItem
+                    type="button"
+                    aria-current={spot.id === selected?.id}
+                    onClick={() => setSelectedId(spot.id)}
+                    onFocus={() => setSelectedId(spot.id)}
+                  >
+                    <Rank>{i + 1}</Rank>
+                    <SpotText>
+                      <strong>
+                        {TYPE_ICON[spot.type]} {spot.name}
+                      </strong>
+                      <small>
+                        {spot.address || '주소 정보 없음'}
+                        {avg !== null && ` · ★ ${avg.toFixed(1)} (${spotReviews.length})`}
+                      </small>
+                    </SpotText>
+                    {isUnrated(spot) ? (
+                      <Badge $color="#9ca3af">NEW</Badge>
+                    ) : (
+                      <Badge $color={scoreColor(spot.cleanScore)}>{spot.cleanScore}점</Badge>
+                    )}
+                  </SpotItem>
+                </li>
+              );
+            })}
           </List>
         </Layout>
       )}
 
       {selected && (
         <Detail>
-          <h3>{selected.name}</h3>
+          <h3>
+            {TYPE_ICON[selected.type]} {selected.name}
+            {selected.source === 'user' && <Badge $color="#8b5cf6">사용자 제보</Badge>}
+          </h3>
+          {selected.source === 'user' && (
+            <DetailMeta>
+              <span>{selected.createdByName ?? '회원'}님이 등록했어요</span>
+              {selected.createdBy === user?.uid && (
+                <Button
+                  type="button"
+                  $variant="ghost"
+                  disabled={deleteSpot.isPending}
+                  onClick={() => {
+                    if (window.confirm(`'${selected.name}' 등록을 삭제할까요?`)) {
+                      deleteSpot.mutate(selected.id, { onSuccess: () => setSelectedId(null) });
+                    }
+                  }}
+                >
+                  등록 삭제
+                </Button>
+              )}
+            </DetailMeta>
+          )}
           <dl>
             <div>
               <dt>청결 점수</dt>
-              <dd>{selected.cleanScore}점</dd>
+              <dd>
+                {isUnrated(selected)
+                  ? '리뷰 대기 중'
+                  : selected.source === 'user' && selectedAvg !== null
+                    ? `${selected.cleanScore}점 (★ ${selectedAvg.toFixed(1)})`
+                    : `${selected.cleanScore}점`}
+              </dd>
             </div>
             <div>
               <dt>개방 시간</dt>
@@ -337,23 +464,15 @@ export function CleanMap() {
               <dd>{selected.unisex ? '공용' : '분리'}</dd>
             </div>
           </dl>
+
+          <SpotReviews
+            spotId={selected.id}
+            reviews={selectedReviews}
+            isLoading={reviewsQuery.isPending}
+            error={reviewsQuery.error}
+          />
         </Detail>
       )}
-
-      <Card>
-        <h3>🚇 혼잡도 기반 탑승 매너 가이드</h3>
-        <Congestions>
-          {congestion.map((c) => (
-            <li key={`${c.line}-${c.station}`}>
-              <Badge $color={CONGESTION_COLOR[c.level]}>{c.level}</Badge>
-              <span>
-                {c.line} {c.station}역
-              </span>
-              <small>{c.level === '혼잡' ? '백팩은 앞으로! ' : ''}{c.recommendTime}</small>
-            </li>
-          ))}
-        </Congestions>
-      </Card>
 
       <KeyHint>
         목록에서 <kbd>↑</kbd>

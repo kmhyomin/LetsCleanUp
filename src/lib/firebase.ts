@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
 
 /** 값은 .env.local 에서 읽어요. (.env.example 참고) */
 const firebaseConfig = {
@@ -14,3 +15,6 @@ const firebaseConfig = {
 export const firebaseApp = initializeApp(firebaseConfig);
 export const auth = getAuth(firebaseApp);
 auth.languageCode = 'ko';
+
+/** 사용자 등록 장소 · 리뷰 저장소 (규칙: 프로젝트 루트의 firestore.rules) */
+export const db = getFirestore(firebaseApp);

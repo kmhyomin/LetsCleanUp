@@ -47,10 +47,28 @@ interface Props {
   onSelect: (id: string) => void;
   /** SDK 를 못 불러왔을 때 (키 · 도메인 문제 등) → 부모가 간이 지도로 대체 */
   onLoadError: (message: string) => void;
+  /** 장소 등록 중: 지도를 누르면 그 위치를 알려줘요 */
+  onPick?: (lat: number, lng: number) => void;
+  /** 등록 중인 장소의 임시 위치 (📍 표시) */
+  draft?: { lat: number; lng: number } | null;
+}
+
+/** 등록 중인 위치 표시용 핀 */
+function createDraftPin() {
+  const pin = document.createElement('div');
+  pin.textContent = '📍';
+  pin.setAttribute('aria-hidden', 'true');
+  Object.assign(pin.style, {
+    fontSize: '34px',
+    lineHeight: '1',
+    filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.3))',
+    pointerEvents: 'none',
+  });
+  return pin;
 }
 
 /** 카카오맵 위에 클린 스팟 표시 */
-export function KakaoSpotMap({ spots, selected, onSelect, onLoadError }: Props) {
+export function KakaoSpotMap({ spots, selected, onSelect, onLoadError, onPick, draft }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<kakao.maps.Map | null>(null);
 
@@ -106,11 +124,33 @@ export function KakaoSpotMap({ spots, selected, onSelect, onLoadError }: Props) 
     return () => overlays.forEach((o) => o.setMap(null));
   }, [map, spots, selected?.id, onSelect]);
 
-  // 목록에서 고른 스팟으로 지도 이동
+  // 목록에서 고른 스팟으로 지도 이동 (등록 중에는 지도를 움직이지 않아요)
   useEffect(() => {
-    if (!map || !selected) return;
+    if (!map || !selected || onPick) return;
     map.panTo(new kakao.maps.LatLng(selected.lat, selected.lng));
-  }, [map, selected]);
+  }, [map, selected, onPick]);
+
+  // 장소 등록 중: 지도 클릭 → 위치 선택
+  useEffect(() => {
+    if (!map || !onPick) return;
+    const handler = (event: kakao.maps.MouseEvent) =>
+      onPick(event.latLng.getLat(), event.latLng.getLng());
+    kakao.maps.event.addListener(map, 'click', handler);
+    return () => kakao.maps.event.removeListener(map, 'click', handler);
+  }, [map, onPick]);
+
+  // 등록 중인 위치에 📍 표시
+  useEffect(() => {
+    if (!map || !draft) return;
+    const overlay = new kakao.maps.CustomOverlay({
+      map,
+      position: new kakao.maps.LatLng(draft.lat, draft.lng),
+      content: createDraftPin(),
+      yAnchor: 1,
+      zIndex: 3,
+    });
+    return () => overlay.setMap(null);
+  }, [map, draft]);
 
   return <Container ref={containerRef} />;
 }

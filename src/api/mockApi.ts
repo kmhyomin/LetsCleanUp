@@ -1,5 +1,5 @@
-import { MOCK_CONGESTION, MOCK_SPOTS } from '../data/spots';
-import type { AirQuality, CleanSpot, Congestion } from '../types';
+import { MOCK_SPOTS } from '../data/spots';
+import type { AirQuality, CleanSpot } from '../types';
 
 /**
  * 실제 공공데이터 API 연동 전까지 사용하는 목(mock) API입니다.
@@ -21,10 +21,4 @@ export async function fetchAirQuality(): Promise<AirQuality> {
   const grade: AirQuality['grade'] =
     pm10 <= 30 ? '좋음' : pm10 <= 80 ? '보통' : pm10 <= 150 ? '나쁨' : '매우나쁨';
   return { pm10, pm25, grade };
-}
-
-/** 지하철 혼잡도 (서울시) */
-export async function fetchCongestion(): Promise<Congestion[]> {
-  await delay(350);
-  return MOCK_CONGESTION;
 }

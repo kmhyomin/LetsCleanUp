@@ -55,20 +55,42 @@ export interface CleanSpot {
   /** 간이 지도 위 상대 좌표 (0 ~ 100) — 카카오맵을 못 불러올 때 대체 지도용 */
   x: number;
   y: number;
+  /** 청결 점수 (0 ~ 100) — 사용자 등록 장소는 리뷰 평균 × 20, 리뷰가 없으면 0 */
   cleanScore: number;
   unisex: boolean;
   openHours: string;
+  /** 'official' = 기본 제공(목 데이터), 'user' = 사용자가 등록한 장소 */
+  source?: 'official' | 'user';
+  /** 등록한 사람 (사용자 등록 장소만) */
+  createdBy?: string;
+  createdByName?: string;
+}
+
+/** 사용자가 새로 등록할 장소 입력값 */
+export interface NewSpotInput {
+  name: string;
+  type: CleanSpot['type'];
+  address: string;
+  lat: number;
+  lng: number;
+  unisex: boolean;
+  openHours: string;
+}
+
+/** 장소 리뷰 (한 사람이 한 장소에 하나) */
+export interface SpotReview {
+  id: string;
+  spotId: string;
+  uid: string;
+  authorName: string;
+  /** 1 ~ 5 */
+  rating: number;
+  text: string;
+  createdAt: Date | null;
 }
 
 export interface AirQuality {
   pm10: number;
   pm25: number;
   grade: '좋음' | '보통' | '나쁨' | '매우나쁨';
-}
-
-export interface Congestion {
-  line: string;
-  station: string;
-  level: '여유' | '보통' | '혼잡';
-  recommendTime: string;
 }
